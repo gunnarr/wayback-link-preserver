@@ -34,6 +34,68 @@
 
   var userConfig = window.WaybackLinkPreserver || {};
 
+  /**
+   * Hosts that are never checked for liveness.
+   *
+   * The liveness probe treats a rejected `fetch` as evidence that a server is
+   * gone. Some sites refuse cross-origin requests from other origins as a
+   * matter of policy, so the probe rejects for them even when the page is
+   * perfectly alive. Because their pages are also rarely archived, the result
+   * is a strikethrough and a broken-link badge on a working link.
+   *
+   * These are skipped entirely: never probed, never marked, never queried
+   * against the Wayback Machine.
+   */
+  var DEFAULT_SKIP_HOSTS = [
+    "x.com",
+    "twitter.com",
+    "facebook.com",
+    "instagram.com",
+    "threads.net",
+    "linkedin.com",
+    "reddit.com",
+    "bsky.app",
+  ];
+
+  /** Accept an array, or a string separated by commas and/or whitespace. */
+  function parseHostList(value) {
+    if (!value) return [];
+    if (Object.prototype.toString.call(value) === "[object Array]") return value;
+    return String(value).split(/[\s,]+/);
+  }
+
+  /**
+   * Lower-case each entry, tolerate a pasted scheme, path or leading dot,
+   * and drop blanks and duplicates.
+   */
+  function normalizeHosts(list) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var host = String(list[i]).trim().toLowerCase();
+      host = host
+        .replace(/^[a-z][a-z0-9+.-]*:\/\//, "")
+        .replace(/\/.*$/, "")
+        .replace(/^\.+/, "");
+      if (host && out.indexOf(host) === -1) out.push(host);
+    }
+    return out;
+  }
+
+  /** True if `hostname` is, or is a subdomain of, any entry in `list`. */
+  function hostMatches(hostname, list) {
+    for (var i = 0; i < list.length; i++) {
+      if (hostname === list[i]) return true;
+      var suffix = "." + list[i];
+      if (
+        hostname.length > suffix.length &&
+        hostname.indexOf(suffix, hostname.length - suffix.length) !== -1
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   var config = {
     /** CSS selector for containers that hold post content. */
     contentSelector:
@@ -60,6 +122,17 @@
 
     /** JSONP request timeout in ms. */
     jsonpTimeout: userConfig.jsonpTimeout || 10000,
+
+    /**
+     * Hosts never checked, matching the host itself and any subdomain.
+     * User entries are added to DEFAULT_SKIP_HOSTS rather than replacing it.
+     * Set `skipDefaultHosts: true` to start from an empty list instead.
+     */
+    skipHosts: normalizeHosts(
+      (userConfig.skipDefaultHosts ? [] : DEFAULT_SKIP_HOSTS).concat(
+        parseHostList(userConfig.skipHosts)
+      )
+    ),
   };
 
   // ---------------------------------------------------------------------------
@@ -369,6 +442,7 @@
           parsed.hostname.endsWith(".archive.org")
         )
           continue;
+        if (hostMatches(parsed.hostname, config.skipHosts)) continue;
         if (a.getAttribute("href").indexOf("mailto:") === 0) continue;
 
         var href = parsed.href;

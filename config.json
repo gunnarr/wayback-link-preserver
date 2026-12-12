@@ -4,6 +4,7 @@
     "wlp_liveness_cache_days": "1",
     "wlp_max_links": "30",
     "wlp_liveness_timeout": "8000",
+    "wlp_skip_hosts": "",
     "wlp_disabled": false
   }
 }

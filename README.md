@@ -12,6 +12,8 @@ Every external link on the page gets a lightweight network request (`fetch` with
 
 If a server responds at all, the link is considered alive and left untouched.
 
+Some hosts refuse cross-origin requests from other origins as a matter of policy. A `no-cors` fetch to them rejects even though the page is perfectly alive, which would otherwise be read as "broken". Those hosts are skipped entirely — see **Skipped hosts** below.
+
 ### Phase 2 — Archive lookup (broken links only)
 
 For links where the server did *not* respond (DNS failure, connection refused, timeout, SSL error), the plugin queries the Wayback Machine's [Availability API](https://archive.org/help/wayback_api.php) to find an archived snapshot.
@@ -61,7 +63,40 @@ After installing, go to **Plug-ins** → **Wayback Link Preserver** to configure
 | **Liveness cache (days)** | `1` | How long liveness results are cached. Lower = more responsive to sites coming back. |
 | **Max links per page** | `30` | Cap on unique URLs to check per page load. |
 | **Liveness timeout (ms)** | `8000` | How long to wait for a server to respond before declaring it broken. |
+| **Additional hosts to skip** | *(empty)* | Comma-separated hosts never checked, on top of the built-in list. Matches subdomains too. |
 | **Disable plugin** | `false` | Toggle the plugin off without uninstalling it. |
+
+## Skipped hosts
+
+Liveness is inferred from whether a `fetch` rejects. That is a good proxy for an expired domain or a dead server, but it cannot tell those apart from a host that simply refuses cross-origin requests. Several large sites do refuse, so the probe rejects for them while their pages load perfectly well in a browser — and because those pages are rarely archived, the plugin finds no snapshot and shows a strikethrough and a broken-link badge on a working link.
+
+These hosts are therefore never checked. They are not probed, not marked, and not looked up against the Wayback Machine:
+
+```
+x.com          twitter.com    facebook.com   instagram.com
+threads.net    linkedin.com   reddit.com     bsky.app
+```
+
+Matching covers the host and any subdomain, on a dot boundary, so `www.x.com` and `mobile.twitter.com` are skipped while `notx.com` and `x.com.example.net` are not.
+
+To skip more hosts, add them in the plugin settings as a comma-separated list:
+
+```
+whatdotheyknow.com, intranet.example.org
+```
+
+Entries are added to the built-in list, not substituted for it. A scheme, path or leading dot is tolerated, so `https://example.com/foo` and `.example.com` both work.
+
+Sites not using Micro.blog's settings can set the same thing directly, and may also replace the built-in list rather than extend it:
+
+```html
+<script>
+window.WaybackLinkPreserver = {
+  skipHosts: ["example.com", "intranet.example.org"],
+  skipDefaultHosts: true   // optional: start from an empty list
+};
+</script>
+```
 
 ## Architecture
 
