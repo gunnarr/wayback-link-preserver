@@ -32,6 +32,12 @@
       "type": "string"
     },
     {
+      "field": "params.wlp_skip_hosts",
+      "label": "Additional hosts to skip (comma separated)",
+      "placeholder": "whatdotheyknow.com, example.com",
+      "type": "string"
+    },
+    {
       "field": "params.wlp_disabled",
       "label": "Disable plugin",
       "type": "boolean"
