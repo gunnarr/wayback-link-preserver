@@ -76,6 +76,17 @@
         .replace(/^[a-z][a-z0-9+.-]*:\/\//, "")
         .replace(/\/.*$/, "")
         .replace(/^\.+/, "");
+      // collectLinks() reads hostnames from `new URL(a.href).hostname`, which is
+      // always punycode. Put configured entries through the same serialization so
+      // an internationalized domain written in Unicode still matches.
+      if (host) {
+        try {
+          var canonical = new URL("http://" + host).hostname;
+          if (canonical) host = canonical;
+        } catch (e) {
+          // Not parseable as a host; keep the cleaned-up value.
+        }
+      }
       if (host && out.indexOf(host) === -1) out.push(host);
     }
     return out;
